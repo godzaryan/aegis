@@ -33,6 +33,7 @@ from aegis.ai.memory.store import MemoryManager
 from aegis.ai.prompts.registry import PromptMode
 from aegis.ai.providers.base import ModelCancelledError, ModelProvider, ProviderError
 from aegis.ai.retrieval.fts_store import KnowledgeIndex
+from aegis.ai.retrieval.repo_context import RepoContextRetriever
 from aegis.ai.schemas import (
     MacroStep,
     RepairDecisionOutput,
@@ -56,8 +57,10 @@ class WorkflowRunner:
         final_verifier: FinalVerifier | None = None,
         inference_lock: asyncio.Lock | None = None,
         knowledge_index: KnowledgeIndex | None = None,
+        repo_retriever: RepoContextRetriever | None = None,
         memory_manager: MemoryManager | None = None,
         prompt_mode: PromptMode = "unified",
+        max_prompt_chars: int = 11000,
     ) -> None:
         self.provider = provider
         self.broker = broker
@@ -66,8 +69,10 @@ class WorkflowRunner:
         # Shared single inference queue prevents VRAM/RAM thrashing across concurrent tasks.
         self.inference_lock = inference_lock or asyncio.Lock()
         self.knowledge_index = knowledge_index
+        self.repo_retriever = repo_retriever
         self.memory_manager = memory_manager or MemoryManager()
         self.prompt_mode: PromptMode = prompt_mode
+        self.max_prompt_chars = max_prompt_chars
         self._cancel_events: dict[UUID, asyncio.Event] = {}
 
     def _cancel_event_for(self, task_id: UUID) -> asyncio.Event:
@@ -116,6 +121,7 @@ class WorkflowRunner:
         budgets: BudgetManager,
         messages: list[dict[str, str]],
         schema: type,
+        prompt_version: str = "v1",
     ) -> Any:
         budgets.check_wall_time()
         budgets.check_token_allowance()
@@ -128,6 +134,7 @@ class WorkflowRunner:
                 schema,
                 wf.budget,
                 cancel_event=cancel_ev,
+                prompt_version=prompt_version,
             )
         budgets.record_tokens(resp.usage.prompt_tokens, resp.usage.completion_tokens)
         return schema.model_validate(resp.parsed)
@@ -293,21 +300,39 @@ class WorkflowRunner:
             search_domain = domain_hint if domain_hint in {"windows", "coding"} else None
             retrieved_docs = self.knowledge_index.search(wf.user_intent, domain=search_domain, top_k=3)
 
+        repo_context: dict[str, Any] | None = None
+        if (
+            self.repo_retriever is not None
+            and domain_hint in {"coding", "combined"}
+            and wf.confirmed_scope.paths
+        ):
+            repo_context = await self.repo_retriever.get_context(
+                task_id=wf.task_id,
+                repo_root=wf.confirmed_scope.paths[0],
+                commit_hash="workingtree",
+                query=wf.user_intent,
+            )
+
+        plan_msgs, prompt_ver = build_plan_messages(
+            user_intent=wf.user_intent,
+            confirmed_scope=wf.confirmed_scope,
+            capabilities=capabilities,
+            retrieved_docs=retrieved_docs,
+            observations=self.memory_manager.trim_short_term(wf.observations),
+            preferences=self.memory_manager.export_preferences(),
+            repo_context=repo_context,
+            prompt_mode=self.prompt_mode,
+            domain_hint=domain_hint,
+            max_prompt_chars=self.max_prompt_chars,
+        )
+
         try:
             plan: TurnPlanOutput = await self._call_model(
                 wf,
                 budgets,
-                build_plan_messages(
-                    user_intent=wf.user_intent,
-                    confirmed_scope=wf.confirmed_scope,
-                    capabilities=capabilities,
-                    retrieved_docs=retrieved_docs,
-                    observations=self.memory_manager.trim_short_term(wf.observations),
-                    preferences=self.memory_manager.export_preferences(),
-                    prompt_mode=self.prompt_mode,
-                    domain_hint=domain_hint,
-                ),
+                plan_msgs,
                 TurnPlanOutput,
+                prompt_version=prompt_ver,
             )
         except ModelCancelledError:
             return await self._finalize(wf, TaskState.CANCELLED)
@@ -323,6 +348,13 @@ class WorkflowRunner:
             return await self._finalize(wf, TaskState.BLOCKED)
         if plan.intent_kind == "unsupported":
             wf.errors.append(plan.unsupported_reason or "Task unsupported by registered capabilities.")
+            return await self._finalize(wf, TaskState.BLOCKED)
+        if not plan.macro_steps:
+            wf.clarifying_questions = list(plan.clarifying_questions)
+            wf.errors.append(
+                plan.unsupported_reason
+                or "Planner produced zero executable steps; refusing silent completion."
+            )
             return await self._finalize(wf, TaskState.BLOCKED)
 
         # Reject invented / unregistered tools before planning succeeds.
@@ -542,6 +574,7 @@ class WorkflowRunner:
                         failure_observation=wf.observations[-1],
                         attempt_number=attempt_no,
                         capabilities=capabilities,
+                        max_prompt_chars=self.max_prompt_chars,
                     ),
                     RepairDecisionOutput,
                 )
@@ -599,7 +632,7 @@ class WorkflowRunner:
         """Materialize concrete ActionRequest JIT without inventing tools."""
         tool_id = step.tool_id
         args = dict(step.proposed_args)
-        dry_run = False
+        dry_run = step.dry_run
         requires_approval = False
 
         if step.requires_live_binding or not args:
@@ -611,6 +644,7 @@ class WorkflowRunner:
                     confirmed_scope=wf.confirmed_scope,
                     observations=wf.observations,
                     capabilities=capabilities,
+                    max_prompt_chars=self.max_prompt_chars,
                 ),
                 StepBindingOutput,
             )
@@ -618,7 +652,7 @@ class WorkflowRunner:
                 return None, bound.cannot_bind_reason
             tool_id = bound.tool_id
             args = dict(bound.args)
-            dry_run = bound.dry_run
+            dry_run = dry_run or bound.dry_run
             requires_approval = bound.requires_approval_hint
 
         if allowed_tool_ids and tool_id not in allowed_tool_ids:

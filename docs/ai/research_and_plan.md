@@ -87,9 +87,9 @@
 - [x] Switch to orphan branch `feat/akash-ai`; configure `.git/info/exclude` for local artifacts.
 - [x] Create isolated Python `.venv` on `D:\Projects\FinalYearProject\aegis\.venv` with minimal pinned dependencies.
 - [x] Record measured hardware inventory (`docs/ai/hardware_inventory.md`) & pinned model strategy (`docs/ai/models.md`).
-- [ ] Install/verify local inference binary (`llama-server.exe` CUDA and/or `Ollama`) stored on `D:` (`248 GB` free) + pull/verify `Qwen3-4B-Instruct-2507` (`Q4_K_M`) & `Qwen3-1.7B` (`Q4_K_M`) with SHA-256 hashes (commands documented in `docs/ai/models.md`).
-- [ ] Lock `A-02` interface signatures (`run`, `resume`, `cancel`, `WorkflowStateStore`, `Broker`) with Tanisha (`docs/ai/handoff_for_team.md` ready).
-- **Gate:** `.venv` runs `pytest`; `feat/akash-ai` active; `[PENDING]` live `llama-server`/`Ollama` binary download on host.
+- [x] Install/verify local inference binary (`llama-server.exe` `b12948` CUDA 12.4) stored on `D:\Projects\FinalYearProject\local_models\` + download/verify `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` & `Qwen3-1.7B-Q4_K_M.gguf` with exact HuggingFace SHA-256 digests (`docs/ai/models.md`).
+- [ ] Lock `A-02` interface signatures (`run`, `resume`, `cancel`, `WorkflowStateStore`, `Broker`) with Tanisha once team repos push to `main` (`docs/ai/handoff_for_team.md` ready).
+- **Gate:** `.venv` runs `pytest`; `feat/akash-ai` active; `llama-server.exe` & GGUF checksums verified on `D:`.
 
 ### Phase 1 — Shared Contracts Bridge, Schemas & Fake Harness (Day 1 Afternoon)
 - [x] Implement `backend/aegis/ai/contracts_bridge.py` (imports canonical `aegis.contracts` when present on `main`, falls back cleanly to exact provisional Pydantic mirror in `_provisional_contracts.py`).
@@ -111,8 +111,8 @@
 - [x] Implement `backend/aegis/tools/verification/final/` (deterministic goal-coverage aggregator + `R0` broker probes; zero self-certification).
 - [x] Implement `backend/aegis/ai/providers/llamacpp.py` (`llama-server.exe` OpenAI HTTP + JSON schema + `stream=True` cancel + SHA-256 check) and `ollama.py` (`/api/chat` + `format` schema + explicit `num_ctx` + `stream=True` + `<think>` guard) + 1-shot schema repair.
 - [x] Write & pass all adversarial/edge workflow tests (`backend/tests/ai/test_workflow_fsm.py`) + `respx` HTTP contract parity tests (`backend/tests/ai/test_providers_http_parity.py`).
-- [ ] Run live hardware-grounded dev pilot (`Qwen3-4B-Instruct-2507` vs `Qwen3-1.7B`) once `llama-server.exe` / `Ollama` is installed and update `docs/ai/adr-003-models.md` from Provisional to Accepted (`eval_pilot.py` ready & unit tested).
-- **Gate:** Offline AI workflow & HTTP parity tests `36/36` green; live local GGUF pilot pending binary download.
+- [x] Run live hardware-grounded dev pilot (`Qwen3-4B-Instruct-2507` CUDA `10/10` vs `Qwen3-1.7B` CPU `9/10` + `-ngl 10` low-VRAM `4/4`), pass `test_live_local_inference.py`, and promote `docs/ai/adr-003-models.md` from Provisional to Accepted.
+- **Gate:** Offline AI workflow & HTTP parity tests green; live local CUDA & CPU GGUF pilots verified (`10/10` on `Qwen3-4B-Instruct-2507`).
 
 ### Phase 4 — Knowledge Pack, SQLite FTS5 Retrieval, Grounded Prompts & Memory (Day 4)
 - [x] Create `knowledge/official_docs_seed.json` offline docs + manifest schema (provenance URL, OS build, license, last verified date, trust tier).
@@ -122,22 +122,19 @@
 - [x] Write & pass `test_retrieval_memory_security.py` and `test_end_to_end_ai.py`.
 - **Gate:** Full offline AI stack passes all 36 tests and `ruff check`.
 
-### Phase 5 — Real-Broker Integration & End-to-End Demos D1–D3 (Day 5)
-- [ ] Connect `WorkflowRunner` to Tanisha's real FastAPI + SQLite + Broker (`R0` probes first, then `R1`/`R2`).
-- [ ] Verify end-to-end SSE timeline & approvals with Bithika's UI.
-- [ ] Validate `D1` (Downloads fixture dry-run organize + undo + schedule), `D2` (CSV -> Playwright fixture form -> local export), `D3` (seeded repo bug fix + fail-before/pass-after + diff approval).
-- [ ] Verify mid-generation `cancel` + crash/restart recovery on live backend.
-- **Gate:** `D1`, `D2`, `D3` pass offline with real independent verifier traces and zero personal files touched.
+### Phase 5 — Integration Facade, SQLite Persistence & Simulated End-to-End D1–D3 (Day 5)
+- [x] Implement `AegisAIService` FastAPI integration facade (`backend/aegis/ai/service.py`) + 20-recipe Windows/Coding `knowledge/capabilities_seed.json` + `cli_pilot.py`.
+- [x] Validate simulated `D1` (Downloads fixture dry-run organize + schedule), `D2` (CSV -> local browser export), and `D3` (coding fail-before / patch / pass-after + repair) over WAL `SqliteTestWorkflowStore` cross-instance resume (`test_phase5_demos_sqlite.py`).
+- [x] Verify mid-generation SSE `cancel` (`test_workflow_edge_bugs.py`) and crash/restart recovery refusing blind write replay (`test_workflow_fsm.py`).
+- [ ] Connect `WorkflowRunner` / `AegisAIService` to Tanisha's real FastAPI + SQLite + Broker, Subhrodeep's real Windows adapters (`pywinauto`/OS), Sanatan's real git/test adapters, and Bithika's React/SSE UI once teammates merge to `main`.
 
-### Phase 6 — Ablations (`H1–H5` / `E1–E6`), Weakest-PC Validation & Safety Audit (Day 6)
-- [ ] Pre-register and run core ablations (`E1` model compare, `E2`/`H2` verifier on/off, `E3`/`H4` retrieval on/off, `E4`/`H3` single vs specialist prompt, `E5`/`H5` repair `0/1/2`) on dev/agreed evaluation fixtures without contaminating held-out prompts.
-- [ ] Run frozen held-out tasks + 100 adversarial probes with Sanatan & Bithika under offline check (`0` external network egress).
-- [ ] Run weakest-PC smoke + stability check (`i3 / 8 GB RAM / Intel HD` using `Qwen3-1.7B Q4_K_M`) and record exact P50/P95 & peak RSS.
-- **Gate:** `0` unauthorized R3/R4 executions; `0` external egress; raw CSV/JSONL evidence artifacts saved.
+### Phase 6 — Ablations (`H1–H5` / `E1–E5`), Weak-PC Simulation & Safety Audit (Day 6)
+- [x] Run paired live ablations on `Qwen3-4B-Instruct-2507` CUDA dev pilot (`E3/H4` retrieval `off` `9/10` vs `on` `10/10`; `E4/H3` `unified` `p50=23.5s` vs `specialist` `p50=28.5s`) and deterministic `E5/H5` repair budget check (`test_service_and_ablations.py`).
+- [x] Run `100` adversarial policy probes (`100/100` blocked, `0` unauthorized broker calls) and runtime offline egress audit (`test_offline_egress.py` = `0` external socket calls).
+- [x] Run CPU-only weak-PC simulation (`Qwen3-1.7B-Q4_K_M`, `-ngl 0 -t 4 -c 2048`: `9/10`, `p50=9.84s`, `WorkingSet=1600.8 MB`) and low-VRAM partial offload (`-ngl 10`: `+715 MiB` VRAM, `4/4`).
+- [ ] Execute physical test on teammate's Intel i3 / 8 GB RAM / Intel HD machine, run optional `E1` (`Qwen2.5-Coder-3B`) / `Ollama` CLI check, and run Bithika's blind held-out `S01–S42` suite after `main` integration.
 
-### Phase 7 — Docs, Reproducibility Lock & Viva Prep (Day 7)
-- [ ] Finalize `docs/ai/architecture.md`, `docs/ai/models_and_hardware.md`, `docs/ai/eval_results.md`, including explicit **Can Do / Cannot Do** matrix and failure taxonomy.
-- [ ] Verify clean-clone setup & run `.\.venv\Scripts\python.exe -m pytest backend/tests/ai` and `backend/tests/contracts`.
-- [ ] Record fallback demo videos (`D1–D3`) and lock viva defense evidence.
-- [ ] Open PR from `feat/akash-ai` -> `main` for Tanisha/Sanatan review & sign-off.
-- **Gate:** All tests green, PR reviewed/merged, demo + viva evidence complete.
+### Phase 7 — Docs, Reproducibility Lock & Team Handoff (Day 7)
+- [x] Finalize `docs/ai/eval_results.md`, `docs/ai/models.md`, `docs/ai/adr-003-models.md`, and `docs/ai/hardware_inventory.md` with explicit **Can Do / Cannot Do** matrix and failure taxonomy (`docs/ai/eval_results.md`).
+- [x] Keep `feat/akash-ai` strictly within Akash's owned paths (`ruff check` + full `backend/tests/ai` verified cleanly).
+- [ ] Run combined `pytest backend/tests/ai backend/tests/contracts`, record demo videos with integrated `D1–D3` UI/adapters, and open PR `feat/akash-ai` -> `main` once teammates merge their branches.

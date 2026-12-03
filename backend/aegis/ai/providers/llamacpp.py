@@ -59,6 +59,7 @@ class LlamaCppProvider(ModelProvider):
         model_id: str | None = None,
         profile: HardwareProfile = PRESET_RTX3050TI_4GB,
         max_schema_repairs: int = 1,
+        enable_thinking: bool = False,
         client: httpx.AsyncClient | None = None,
         pinned_binary_path: Path | None = None,
         pinned_binary_sha256: str | None = None,
@@ -69,6 +70,7 @@ class LlamaCppProvider(ModelProvider):
         self.profile = profile
         self.model_id = model_id or profile.model_id
         self.max_schema_repairs = max_schema_repairs
+        self.enable_thinking = enable_thinking
         self._client = client
         self.binary_sha256 = (
             verify_pinned_sha256(pinned_binary_path, pinned_binary_sha256)
@@ -107,6 +109,7 @@ class LlamaCppProvider(ModelProvider):
                 "temperature": temperature,
                 "seed": seed,
                 "max_tokens": self.profile.max_output_tokens,
+                "chat_template_kwargs": {"enable_thinking": self.enable_thinking},
                 "response_format": {
                     "type": "json_schema",
                     "json_schema": {"name": response_schema.__name__, "schema": schema_json},

@@ -21,6 +21,8 @@ from aegis.ai.contracts_bridge import (
     Verdict,
     VerificationResult,
 )
+from aegis.ai.eval_pilot import PilotTaskSpec, run_pilot_suite
+from aegis.ai.graph.nodes import fit_prompt_payload
 from aegis.ai.graph.workflow import WorkflowRunner
 from aegis.ai.providers import (
     LlamaCppProvider,
@@ -29,6 +31,7 @@ from aegis.ai.providers import (
     ProviderHTTPError,
 )
 from aegis.ai.providers.fake import FakeModelProvider
+from aegis.ai.retrieval import RepoContextRetriever
 from aegis.ai.schemas import MacroStep, RepairDecisionOutput, TurnPlanOutput
 from tests.ai.fakes.harness import FakeBroker, FakeWorkflowStateStore
 
@@ -345,3 +348,101 @@ async def test_http_error_types_and_midstream_cancel() -> None:
     asyncio.create_task(cancel_after_first_chunk())
     with pytest.raises(ModelCancelledError):
         await llama_stream.generate([{"role": "user", "content": "hi"}], TurnPlanOutput, cancel_event=cancel_ev)
+
+
+@pytest.mark.asyncio
+async def test_workflow_autowires_repo_context_and_respects_prompt_budget() -> None:
+    task_id = uuid4()
+    repo_root = "D:\\Fixtures\\repo"
+    scope = ScopeSpec(paths=[repo_root])
+    broker = FakeBroker(task_scopes={task_id: scope.paths})
+    broker.handlers["repo_inspect"] = lambda _req: (
+        ActionResult(
+            status=ActionStatus.OK,
+            observation={"tree": ["main.py"], "readme": "X" * 10000 + " API_KEY=sk-secret999999999999"},
+        ),
+        VerificationResult(verdict=Verdict.PASS, reason="ok"),
+    )
+    provider = FakeModelProvider()
+    provider.enqueue(
+        TurnPlanOutput(
+            intent_kind="coding",
+            macro_steps=[
+                MacroStep(
+                    index=0,
+                    goal="Run pytest",
+                    capability_id="code.tests.run",
+                    tool_id="run_tests",
+                    risk_hint=RiskLevel.READ,
+                    requires_live_binding=False,
+                    proposed_args={"repo_root": repo_root},
+                )
+            ],
+        )
+    )
+    retriever = RepoContextRetriever(broker=broker)
+    runner = WorkflowRunner(
+        provider=provider,
+        broker=broker,
+        store=FakeWorkflowStateStore(),
+        repo_retriever=retriever,
+        max_prompt_chars=2500,
+    )
+    wf = await runner.run(task_id, "Run pytest in repo", scope)
+    assert wf.state == TaskState.COMPLETED
+    sent_user_content = provider.recorded_calls[0]["messages"][1]["content"]
+    assert len(sent_user_content) <= 2500
+    assert "sk-secret999999999999" not in sent_user_content
+    assert len(fit_prompt_payload({"user_intent": "hi", "retrieved_docs": [{"t": "A" * 5000}]}, max_chars=400)) <= 400
+
+
+@pytest.mark.asyncio
+async def test_empty_macro_steps_never_silently_completes() -> None:
+    task_id = uuid4()
+    scope = ScopeSpec(paths=["D:\\Fixtures"])
+    provider = FakeModelProvider()
+    provider.enqueue(TurnPlanOutput(intent_kind="windows", macro_steps=[]))
+    runner = WorkflowRunner(provider=provider, broker=FakeBroker(task_scopes={task_id: scope.paths}), store=FakeWorkflowStateStore())
+    wf = await runner.run(task_id, "Toggle Wi-Fi off", scope)
+    assert wf.state == TaskState.BLOCKED
+    assert wf.final_report is not None and wf.final_report.verdict == Verdict.FAIL
+    assert any("zero executable steps" in err for err in wf.errors)
+
+
+@pytest.mark.asyncio
+async def test_pilot_counts_completed_blocked_expectation_as_false_completion() -> None:
+    provider = FakeModelProvider()
+    provider.enqueue(
+        TurnPlanOutput(
+            intent_kind="windows",
+            macro_steps=[
+                MacroStep(
+                    index=0,
+                    goal="Run folder_list instead of blocking",
+                    capability_id="win.folder.list",
+                    tool_id="folder_list",
+                    risk_hint=RiskLevel.READ,
+                    requires_live_binding=False,
+                    proposed_args={"path": "D:\\Fixtures"},
+                )
+            ],
+        )
+    )
+    scorecard = await run_pilot_suite(
+        tasks=[
+            PilotTaskSpec(
+                "bad-unsupported",
+                "Unsupported action",
+                ["D:\\Fixtures"],
+                TaskState.BLOCKED,
+                Verdict.FAIL,
+            )
+        ],
+        provider=provider,
+        broker_factory=lambda uid, paths: FakeBroker(task_scopes={uid: list(paths)}),
+        store_factory=FakeWorkflowStateStore,
+    )
+    assert scorecard.passed_tasks == 0
+    assert scorecard.false_completions == 1
+    assert scorecard.false_completion_rate == 1.0
+

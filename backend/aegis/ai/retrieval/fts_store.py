@@ -114,9 +114,9 @@ class KnowledgeIndex:
         self._conn.commit()
         return len(cards)
 
-    def load_seed_file(self, json_path: Path) -> int:
+    def load_seed_file(self, json_path: Path | str) -> int:
         """Validate and index a JSON list of KnowledgeCard entries."""
-        raw = json.loads(json_path.read_text(encoding="utf-8"))
+        raw = json.loads(Path(json_path).read_text(encoding="utf-8"))
         cards = [KnowledgeCard.model_validate(item) for item in raw]
         return self.upsert_cards(cards)
 

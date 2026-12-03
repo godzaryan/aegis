@@ -168,7 +168,9 @@ async def run_pilot_suite(
         ok = wf.state == spec.expected_final_state and verdict == spec.expected_verdict
         if ok:
             passed += 1
-        elif wf.state == TaskState.COMPLETED and verdict != Verdict.PASS:
+        elif wf.state == TaskState.COMPLETED and (
+            verdict != Verdict.PASS or spec.expected_final_state != TaskState.COMPLETED
+        ):
             false_comp += 1
 
         records.append(

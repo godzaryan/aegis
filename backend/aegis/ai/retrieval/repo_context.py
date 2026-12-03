@@ -41,6 +41,7 @@ class RepoContextRetriever:
         for k in stale_keys:
             del self._cache[k]
 
+        safe_commit = (commit_hash or "workingtree")[:12]
         scope = ScopeSpec(paths=[repo_root])
         inspect_req = ActionRequest(
             task_id=task_id,
@@ -48,7 +49,7 @@ class RepoContextRetriever:
             args={"repo_root": repo_root},
             scope=scope,
             risk=RiskLevel.READ,
-            idempotency_key=f"repo-inspect-{commit_hash[:12]}",
+            idempotency_key=f"repo-inspect-{safe_commit}",
         )
         res, _ = await self.broker.execute(inspect_req)
         obs = res.observation if res.status == ActionStatus.OK else {}
@@ -64,7 +65,7 @@ class RepoContextRetriever:
                 args={"repo_root": repo_root, "query": query},
                 scope=scope,
                 risk=RiskLevel.READ,
-                idempotency_key=f"repo-sym-{commit_hash[:12]}",
+                idempotency_key=f"repo-sym-{safe_commit}",
             )
             sym_res, _ = await self.broker.execute(sym_req)
             if sym_res.status == ActionStatus.OK:

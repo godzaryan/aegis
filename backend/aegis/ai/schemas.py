@@ -35,6 +35,7 @@ class MacroStep(BaseModel):
     tool_id: str = Field(min_length=1, max_length=128)
     depends_on: list[UUID] = Field(default_factory=list)
     risk_hint: RiskLevel = RiskLevel.READ
+    dry_run: bool = False
     requires_live_binding: bool = True
     proposed_args: dict[str, Any] = Field(default_factory=dict)
     preconditions: list[StatePredicate] = Field(default_factory=list)

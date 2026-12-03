@@ -341,8 +341,20 @@ async def test_action_budget_loop_limit_enforced_and_single_queue_serialized() -
     t_a, t_b = uuid4(), uuid4()
     shared_provider = FakeModelProvider()
     shared_provider.enqueue(
-        ScriptedReply(payload=TurnPlanOutput(intent_kind="windows", macro_steps=[]), delay_s=0.05),
-        ScriptedReply(payload=TurnPlanOutput(intent_kind="windows", macro_steps=[]), delay_s=0.05),
+        ScriptedReply(
+            payload=TurnPlanOutput(
+                intent_kind="windows",
+                macro_steps=[_make_step("folder_list", {"path": "D:\\Fixtures"}, risk_hint=RiskLevel.READ)],
+            ),
+            delay_s=0.05,
+        ),
+        ScriptedReply(
+            payload=TurnPlanOutput(
+                intent_kind="windows",
+                macro_steps=[_make_step("folder_list", {"path": "D:\\Fixtures"}, risk_hint=RiskLevel.READ)],
+            ),
+            delay_s=0.05,
+        ),
     )
     shared_runner = WorkflowRunner(provider=shared_provider, broker=FakeBroker(), store=FakeWorkflowStateStore())
     r_a, r_b = await asyncio.gather(
