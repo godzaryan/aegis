@@ -252,3 +252,25 @@ async def test_e2_verifier_and_e5_repair_budget_ablations() -> None:
     )
     assert e5.experiment_id == "E5" and e5.hypothesis_id == "H5"
     assert e5.delta_success() == 1.0
+
+
+@pytest.mark.asyncio
+async def test_cli_pilot_fake_backend_seed_passes_all_10_dev_tasks() -> None:
+    from aegis.ai.eval_pilot import run_pilot_suite
+    from aegis.ai.pilot_fixtures import (
+        build_dev_pilot_tasks,
+        dev_broker_factory,
+        seed_fake_provider_for_pilot,
+    )
+
+    prov = FakeModelProvider()
+    tasks = build_dev_pilot_tasks()
+    seed_fake_provider_for_pilot(prov, tasks)
+    scorecard = await run_pilot_suite(
+        tasks=tasks,
+        provider=prov,
+        broker_factory=dev_broker_factory,
+        store_factory=FakeWorkflowStateStore,
+    )
+    assert scorecard.passed_tasks == 10
+    assert scorecard.false_completions == 0

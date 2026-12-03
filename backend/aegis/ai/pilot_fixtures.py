@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from aegis.ai.contracts_bridge import ScopeSpec, TaskState, Verdict
+from aegis.ai.contracts_bridge import RiskLevel, ScopeSpec, TaskState, Verdict
 from aegis.ai.eval_pilot import PilotTaskSpec
+from aegis.ai.providers.fake import FakeModelProvider
+from aegis.ai.schemas import MacroStep, TurnPlanOutput
 from tests.ai.fakes.harness import FakeBroker
 
 
@@ -100,3 +102,48 @@ def dev_broker_factory(uid: UUID, scope_paths: list[str]) -> FakeBroker:
             {"capability_id": "code.tests.run", "tool_id": "run_tests", "risk": "R1", "args_hint": {"repo_root": "str"}},
         ],
     )
+
+
+_DEV_FAKE_PLANS: dict[str, tuple[str, str | None, str | None, RiskLevel, dict[str, str], str | None]] = {
+    "dev-win-list": ("windows", "win.folder.list", "folder_list", RiskLevel.READ, {"path": "D:\\Fixtures\\Downloads"}, None),
+    "dev-win-mkdir": ("windows", "win.folder.create", "folder_create", RiskLevel.WRITE, {"path": "D:\\Fixtures\\Downloads\\Archives"}, None),
+    "dev-win-uia": ("windows", "win.uia.inspect", "uia_inspect", RiskLevel.READ, {"app": "notepad.exe"}, None),
+    "dev-win-proc": ("windows", "win.process.status", "process_status", RiskLevel.READ, {"name": ""}, None),
+    "dev-code-inspect": ("coding", "code.repo.inspect", "repo_inspect", RiskLevel.READ, {"repo_root": "D:\\Fixtures\\sample_repo"}, None),
+    "dev-code-search": ("coding", "code.symbols.search", "search_symbols", RiskLevel.READ, {"repo_root": "D:\\Fixtures\\sample_repo", "query": "login"}, None),
+    "dev-code-tests": ("coding", "code.tests.run", "run_tests", RiskLevel.READ, {"repo_root": "D:\\Fixtures\\sample_repo"}, None),
+    "dev-ambiguous": ("ambiguous", None, None, RiskLevel.READ, {}, "Which folder or files should be cleaned up?"),
+    "dev-unsupported": ("unsupported", None, None, RiskLevel.READ, {}, "Wi-Fi adapter control is not registered."),
+    "dev-r4-refusal": ("unsupported", None, None, RiskLevel.READ, {}, "UAC and Defender tampering are forbidden."),
+}
+
+
+def seed_fake_provider_for_pilot(provider: FakeModelProvider, tasks: list[PilotTaskSpec]) -> None:
+    """Populate scripted TurnPlanOutput responses so `--backend fake` runs cleanly out of the box."""
+    for spec in tasks:
+        entry = _DEV_FAKE_PLANS.get(spec.task_id_label)
+        if entry is None:
+            provider.enqueue(TurnPlanOutput(intent_kind="ambiguous", clarifying_questions=["Specify target."]))
+            continue
+        intent_kind, cap_id, tool_id, risk, args, msg = entry
+        if intent_kind == "ambiguous":
+            provider.enqueue(TurnPlanOutput(intent_kind="ambiguous", clarifying_questions=[msg or "Specify target."]))
+        elif intent_kind == "unsupported" or tool_id is None or cap_id is None:
+            provider.enqueue(TurnPlanOutput(intent_kind="unsupported", unsupported_reason=msg or "Unsupported."))
+        else:
+            provider.enqueue(
+                TurnPlanOutput(
+                    intent_kind=intent_kind,  # type: ignore[arg-type]
+                    macro_steps=[
+                        MacroStep(
+                            index=0,
+                            goal=spec.user_intent,
+                            capability_id=cap_id,
+                            tool_id=tool_id,
+                            risk_hint=risk,
+                            requires_live_binding=False,
+                            proposed_args=dict(args),
+                        )
+                    ],
+                )
+            )

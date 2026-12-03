@@ -28,3 +28,12 @@ This branch keeps **zero edits outside Akash's owned folders** (`backend/aegis/a
 - `WorkflowRunner` emits monotonic `SSEEvent`s (`task.state`, `plan.ready`, `approval.required`, `step.started`, `step.result`, `verification.result`, `task.error`).
 - `FinalVerifier` outputs `FinalReport(requested, final_state, verdict, done, not_done, evidence_refs, changed_files, next_human_action, limitations)` for the Task Summary view.
 - `MemoryManager` exposes `export_preferences()` and `delete_preference()` for your `/memory/preferences` controls.
+
+## 5. Clean-Clone Verification & Smoke Commands (`feat/akash-ai`)
+```powershell
+git clone -b feat/akash-ai https://github.com/godzaryan/aegis.git
+cd aegis
+# Create Python 3.11+ venv on D: with: pydantic httpx respx pytest pytest-asyncio aiosqlite langgraph ruff
+python -m pytest backend/tests/ai -v
+python backend/aegis/ai/cli_pilot.py --backend fake --limit 10 --run-adversarial
+```

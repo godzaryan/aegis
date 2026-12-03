@@ -5,12 +5,22 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import sys
 from pathlib import Path
+
+_BACKEND_ROOT = Path(__file__).resolve().parents[2]
+if str(_BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(_BACKEND_ROOT))
 
 from aegis.ai.ablation_runner import run_100_adversarial_probes
 from aegis.ai.eval_pilot import run_pilot_suite, save_scorecard_json
-from aegis.ai.pilot_fixtures import build_dev_pilot_tasks, dev_broker_factory
+from aegis.ai.pilot_fixtures import (
+    build_dev_pilot_tasks,
+    dev_broker_factory,
+    seed_fake_provider_for_pilot,
+)
 from aegis.ai.prompts.registry import PromptMode
+from aegis.ai.providers.fake import FakeModelProvider
 from aegis.ai.retrieval import KnowledgeIndex
 from aegis.ai.service import create_provider
 from tests.ai.fakes.harness import FakeWorkflowStateStore
@@ -33,6 +43,8 @@ async def _run(args: argparse.Namespace) -> None:
         )
         mode: PromptMode = "specialist" if args.prompt_mode == "specialist" else "unified"
         tasks = build_dev_pilot_tasks()[: args.limit]
+        if isinstance(provider, FakeModelProvider):
+            seed_fake_provider_for_pilot(provider, tasks)
         scorecard = await run_pilot_suite(
             tasks=tasks,
             provider=provider,
