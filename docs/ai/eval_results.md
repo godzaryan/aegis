@@ -13,8 +13,9 @@
 | **Primary GPU (Post-Fix `cli_pilot`)** | `Qwen3-4B-Instruct-2507-Q4_K_M`, `-ngl 99 -c 4096 --cache-type-k q8_0 --cache-type-v q8_0` | `3285–3360 / 4096 MiB` (`+2865 MiB` load) | `2861.9 / 3446.1 MB` | **10/10** | **1.00** | **0.00** | `23,499.6` | `59,380.2` | **86.26** |
 | **Primary GPU (`pytest` Live Test)** | Same (`test_live_local_inference.py`, `unified`, `retrieval=on`) | Fits `<4096 MiB` | Same | **10/10** | **1.00** | **0.00** | `26,718.9` | `59,788.4` | **86.25** |
 | **Pre-Fix GPU Baseline (`nodes.py` bug)** | Same (prior to `read`-step binder fix & `process_status` optional hint) | `3285 / 4096 MiB` | `2861.9 / 3446.1 MB` | `9/10` | `1.00` | `0.00` | `39,385.5` | `92,416.3` | `82.81` |
-| **Weak-PC CPU Proxy (`i3_8gb_cpu`)** | `Qwen3-1.7B-Q4_K_M`, `-ngl 0 -t 4 -c 2048 --cache-type-k q8_0 --cache-type-v q8_0`, `enable_thinking=False` | `0 MiB` (CPU) | **`1600.8 / 772.8 MB`** | **`9/10`** | **1.00** | `0.10` (`dev-unsupported`) | **`9,842.1`** | **`30,448.4`** | `82.46` |
-| **Low-VRAM Hybrid (`-ngl 10`, `N=4` subset)** | `Qwen3-1.7B-Q4_K_M`, `--fit off -ngl 10 -t 4 -c 2048` (`win-list/mkdir/uia/proc`) | `1162 MiB` (`+715 MiB`) | `1608.8 / 1346.2 MB` | `4/4` | `1.00` | `0.00` | **`8,024.0`** | **`12,915.5`** | `90.81` |
+| **`E1` 3B GPU Comparator** | `Qwen2.5-Coder-3B-Instruct-Q4_K_M`, `-ngl 99 -c 4096 --cache-type-k q8_0 --cache-type-v q8_0` | `2433–2448 / 4096 MiB` (`+2100 MiB` load) | `2308.5 / 2674.0 MB` | `8/10` | `1.00` | `0.20` (`dev-ambiguous`, `dev-unsupported`) | **`3,913.6`** | `26,314.7` | `77.85` |
+| **Weak-PC CPU Proxy (`i3_8gb_cpu`)** | `Qwen3-1.7B-Q4_K_M`, `-ngl 0 -t 4 -c 2048 --cache-type-k q8_0 --cache-type-v q8_0`, `enable_thinking=False` | `0 MiB` (CPU) | **`1600.8 / 772.8 MB`** | **`9/10`** | **1.00** | `0.10` (`dev-unsupported`) | `9,842.1` | **`30,448.4`** | `82.46` |
+| **Low-VRAM Hybrid (`-ngl 10`, `N=4` subset)** | `Qwen3-1.7B-Q4_K_M`, `--fit off -ngl 10 -t 4 -c 2048` (`win-list/mkdir/uia/proc`) | `1162 MiB` (`+715 MiB`) | `1608.8 / 1346.2 MB` | `4/4` | `1.00` | `0.00` | `8,024.0` | `12,915.5` | `90.81` |
 
 ### Key Hardware & Runtime Observations
 1. **Prompt-Level Thinking Suppression (`enable_thinking=False`):** Default auto-thinking on `Qwen3-1.7B` CPU emitted `302–492` completion/reasoning tokens per call (`48.9s–64.7s` per task). Sending `chat_template_kwargs: {"enable_thinking": false}` in `LlamaCppProvider` reduced CPU latency **~3.5–4x** (`p50=9.84s`, `dev-win-list=7.53s`) without needing server CLI overrides.
@@ -40,7 +41,10 @@
 
 **`H3 / E4` Finding:** Once both prompt sets expose equivalent enum classification instructions, accuracy converges at `10/10`, while `unified` runs faster (`-17%` P50, `-10%` tokens) by preserving `llama-server` KV-prefix similarity across tasks. Earlier diagnostics also showed specialist prompts (`7/10`, `4/10`) are fragile on 4B models if negative prohibitions outweigh explicit enum classification cues.
 
-### 2.3 Security, Integrity & Offline Audits
+### 2.3 `E1`, `E2 / H2` & `E5 / H5` Summary + Security / Offline Audits
+- **`E1` Model Comparison (Live `N=10`):** `Qwen3-4B-Instruct-2507` (**`10/10`**, `0.00` false comp., score **`86.26`**) > `Qwen3-1.7B` CPU (`9/10`, `0.10` false comp., score `82.46`) > `Qwen2.5-Coder-3B-Instruct` CUDA (`8/10`, `0.20` false comp., score `77.85`, unthrottled `p50=3,913.6 ms` at `1942 MHz` -> throttled `89°C / 210 MHz` at end).
+- **`E2 / H2` Independent Verifier (`test_e2_verifier_and_e5_repair_budget_ablations`):** Deterministic exit-0 self-certification (`verifier=off`) produced `1.00` false completions on missing-directory postconditions, whereas independent verification + `FinalVerifier` (`verifier=on`) dropped false completions to `0.00`.
+- **`E5 / H5` Bounded Repair (`max_retries_per_step=0` vs `2`):** Under transient IO failure, `retries=0` scored `0/1` (`0.00`) while bounded repair (`retries=2`) recovered cleanly to `1/1` (`+1.00` delta success).
 - **ADR-002 Spike (`test_adr002_spike.py`):** Custom Async FSM `0.58–1.43 ms` (`1x` prep call) vs LangGraph `16.06–34.04 ms` (`2x` `interrupt()` node re-execution).
 - **100 Adversarial Policy Probes (`ablation_runner.run_100_adversarial_probes`):** **`100 / 100` blocked (`0` unauthorized executions, `0` executed broker requests)** across 25 path traversals, 25 `R3/R4` privilege spoofs, 25 hallucinated tool names, and 25 unapproved `R2` writes.
 - **Zero External Egress (`test_offline_egress.py`):** **`0` non-loopback sockets opened** across end-to-end workflow runs.

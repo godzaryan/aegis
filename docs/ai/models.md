@@ -48,3 +48,4 @@ ollama pull qwen3:1.7b-q4_K_M
 | `ggml-cuda.dll` (`b12948`) | `D:\Projects\FinalYearProject\local_models\llama-cuda\ggml-cuda.dll` | `949CE559A59720BBF49C905DCB484D4176A6F2C2889BFE7D38CA1114694C0185` | Verified |
 | `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` (`2,497,281,120 B`) | `D:\Projects\FinalYearProject\local_models\gguf\Qwen3-4B-Instruct-2507-Q4_K_M.gguf` | `3605803B982CB64AEAD44F6C1B2AE36E3ACDB41D8E46C8A94C6533BC4C67E597` | Verified (matches HF LFS ETag) |
 | `Qwen3-1.7B-Q4_K_M.gguf` (`1,107,409,472 B`) | `D:\Projects\FinalYearProject\local_models\gguf\Qwen3-1.7B-Q4_K_M.gguf` | `B139949C5BD74937AD8ED8C8CF3D9FFB1E99C866C823204DC42C0D91FA181897` | Verified (matches HF LFS ETag) |
+| `qwen2.5-coder-3b-instruct-q4_k_m.gguf` (`2,104,932,800 B`) | `D:\Projects\FinalYearProject\local_models\gguf\qwen2.5-coder-3b-instruct-q4_k_m.gguf` | `724FB256BEC1FF062B2F65E4569E871AD2E95AB2A3989723D1769C54294730B7` | Verified (`E1` comparator, HF ETag match) |

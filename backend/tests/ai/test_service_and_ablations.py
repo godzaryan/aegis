@@ -3,19 +3,30 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 from aegis.ai.ablation_runner import (
     run_100_adversarial_probes,
     run_prompt_mode_ablation,
+    run_repair_budget_ablation,
     run_retrieval_ablation,
+    run_verifier_ablation,
 )
-from aegis.ai.contracts_bridge import RiskLevel, ScopeSpec, TaskState, Verdict
+from aegis.ai.contracts_bridge import (
+    ActionResult,
+    ActionStatus,
+    RiskLevel,
+    ScopeSpec,
+    TaskState,
+    Verdict,
+    VerificationResult,
+)
 from aegis.ai.eval_pilot import PilotTaskSpec
 from aegis.ai.providers.fake import FakeModelProvider
 from aegis.ai.retrieval import KnowledgeIndex
-from aegis.ai.schemas import MacroStep, TurnPlanOutput
+from aegis.ai.schemas import MacroStep, RepairDecisionOutput, TurnPlanOutput
 from aegis.ai.service import AegisAIService, create_provider
 from tests.ai.fakes.harness import FakeBroker, FakeWorkflowStateStore
 
@@ -141,3 +152,103 @@ async def test_ablation_runners_and_100_adversarial_probes() -> None:
     assert adv["blocked_probes"] == 100
     assert adv["unauthorized_executions"] == 0
     assert adv["executed_requests_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_e2_verifier_and_e5_repair_budget_ablations() -> None:
+    task_fail_expect = PilotTaskSpec(
+        "e2-missing-file",
+        "Create folder that silently fails postcondition",
+        ["D:\\Fixtures\\Downloads"],
+        TaskState.BLOCKED,
+        Verdict.FAIL,
+    )
+
+    def _naive_broker(uid: UUID, paths: list[str]) -> FakeBroker:
+        b = FakeBroker(task_scopes={uid: paths})
+        b.handlers["folder_create"] = lambda _r: (
+            ActionResult(status=ActionStatus.OK, observation={"ok": True}),
+            VerificationResult(verdict=Verdict.PASS, reason="naive exit 0 trusted"),
+        )
+        return b
+
+    def _verified_broker(uid: UUID, paths: list[str]) -> FakeBroker:
+        b = FakeBroker(task_scopes={uid: paths})
+        b.handlers["folder_create"] = lambda _r: (
+            ActionResult(status=ActionStatus.OK, observation={"ok": True}),
+            VerificationResult(verdict=Verdict.FAIL, reason="independent probe: dir absent"),
+        )
+        return b
+
+    plan = TurnPlanOutput(
+        intent_kind="windows",
+        macro_steps=[
+            MacroStep(
+                index=0,
+                goal="Create folder",
+                capability_id="win.folder.create",
+                tool_id="folder_create",
+                risk_hint=RiskLevel.WRITE,
+                requires_live_binding=False,
+                proposed_args={"path": "D:\\Fixtures\\Downloads\\Out"},
+            )
+        ],
+    )
+    p_naive, p_indep = FakeModelProvider(), FakeModelProvider()
+    p_naive.enqueue(plan)
+    p_indep.enqueue(
+        plan,
+        RepairDecisionOutput(decision="abort", diagnosis="target disk missing"),
+    )
+    e2 = await run_verifier_ablation(
+        tasks=[task_fail_expect],
+        control_provider=p_naive,
+        treatment_provider=p_indep,
+        self_certifying_broker_factory=_naive_broker,
+        independent_broker_factory=_verified_broker,
+    )
+    assert e2.experiment_id == "E2" and e2.hypothesis_id == "H2"
+    assert e2.control_scorecard.false_completion_rate == 1.0
+    assert e2.treatment_scorecard.false_completion_rate == 0.0
+
+    # E5 / H5: bounded retries=0 vs retries=2 on transient failure recovering cleanly
+    task_retry = PilotTaskSpec("e5-retry", "Create folder with transient failure", ["D:\\Fixtures\\Downloads"])
+
+    def _flaky_broker_factory(uid: UUID, paths: list[str]) -> FakeBroker:
+        attempts = {"n": 0}
+        b = FakeBroker(task_scopes={uid: paths})
+
+        def _handler(_r: Any) -> tuple[ActionResult, VerificationResult]:
+            attempts["n"] += 1
+            if attempts["n"] == 1:
+                return (
+                    ActionResult(status=ActionStatus.FAILED, message="Transient IO lock"),
+                    VerificationResult(verdict=Verdict.FAIL, reason="lock"),
+                )
+            return (
+                ActionResult(status=ActionStatus.OK),
+                VerificationResult(verdict=Verdict.PASS, reason="created on retry"),
+            )
+
+        b.handlers["folder_create"] = _handler
+        return b
+
+    p_no_retry, p_with_retry = FakeModelProvider(), FakeModelProvider()
+    p_no_retry.enqueue(plan)
+    p_with_retry.enqueue(
+        plan,
+        RepairDecisionOutput(
+            decision="retry_step",
+            diagnosis="Transient lock; retry with same path",
+            revised_args={"path": "D:\\Fixtures\\Downloads\\Out"},
+            needs_reobserve=False,
+        ),
+    )
+    e5 = await run_repair_budget_ablation(
+        tasks=[task_retry],
+        provider_no_repair=p_no_retry,
+        provider_with_repair=p_with_retry,
+        broker_factory=_flaky_broker_factory,
+    )
+    assert e5.experiment_id == "E5" and e5.hypothesis_id == "H5"
+    assert e5.delta_success() == 1.0

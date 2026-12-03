@@ -86,6 +86,30 @@ async def run_prompt_mode_ablation(
     return AblationSummary("E4", "H3", "mode=unified", "mode=specialist", control, treatment)
 
 
+async def run_verifier_ablation(
+    *,
+    tasks: list[PilotTaskSpec],
+    control_provider: ModelProvider,
+    treatment_provider: ModelProvider,
+    self_certifying_broker_factory: Any,
+    independent_broker_factory: Any,
+) -> AblationSummary:
+    """E2 / H2: Measure exit-0 self-certification vs. independent postcondition verification."""
+    control = await run_pilot_suite(
+        tasks=tasks,
+        provider=control_provider,
+        broker_factory=self_certifying_broker_factory,
+        store_factory=FakeWorkflowStateStore,
+    )
+    treatment = await run_pilot_suite(
+        tasks=tasks,
+        provider=treatment_provider,
+        broker_factory=independent_broker_factory,
+        store_factory=FakeWorkflowStateStore,
+    )
+    return AblationSummary("E2", "H2", "verifier=off", "verifier=on", control, treatment)
+
+
 async def run_repair_budget_ablation(
     *,
     tasks: list[PilotTaskSpec],

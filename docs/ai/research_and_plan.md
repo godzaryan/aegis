@@ -129,12 +129,12 @@
 - [ ] Connect `WorkflowRunner` / `AegisAIService` to Tanisha's real FastAPI + SQLite + Broker, Subhrodeep's real Windows adapters (`pywinauto`/OS), Sanatan's real git/test adapters, and Bithika's React/SSE UI once teammates merge to `main`.
 
 ### Phase 6 — Ablations (`H1–H5` / `E1–E5`), Weak-PC Simulation & Safety Audit (Day 6)
-- [x] Run paired live ablations on `Qwen3-4B-Instruct-2507` CUDA dev pilot (`E3/H4` retrieval `off` `9/10` vs `on` `10/10`; `E4/H3` `unified` `p50=23.5s` vs `specialist` `p50=28.5s`) and deterministic `E5/H5` repair budget check (`test_service_and_ablations.py`).
+- [x] Run live 3-model `E1` comparison (`Qwen3-4B-Instruct-2507` `10/10` vs `Qwen3-1.7B` CPU `9/10` vs `Qwen2.5-Coder-3B` `8/10`), live `E3/H4` retrieval (`off` `9/10` vs `on` `10/10`), live `E4/H3` prompt (`unified` `p50=23.5s` vs `specialist` `p50=28.5s`), plus deterministic `E2/H2` verifier and `E5/H5` repair budget ablations (`test_service_and_ablations.py`).
 - [x] Run `100` adversarial policy probes (`100/100` blocked, `0` unauthorized broker calls) and runtime offline egress audit (`test_offline_egress.py` = `0` external socket calls).
 - [x] Run CPU-only weak-PC simulation (`Qwen3-1.7B-Q4_K_M`, `-ngl 0 -t 4 -c 2048`: `9/10`, `p50=9.84s`, `WorkingSet=1600.8 MB`) and low-VRAM partial offload (`-ngl 10`: `+715 MiB` VRAM, `4/4`).
-- [ ] Execute physical test on teammate's Intel i3 / 8 GB RAM / Intel HD machine, run optional `E1` (`Qwen2.5-Coder-3B`) / `Ollama` CLI check, and run Bithika's blind held-out `S01–S42` suite after `main` integration.
+- [ ] Execute physical test on teammate's Intel i3 / 8 GB RAM / Intel HD machine, optional live `Ollama` CLI check (deferred due to slow GitHub CDN binary pull; `OllamaProvider` tested via `respx`), and Bithika's blind held-out `S01–S42` suite after `main` integration.
 
 ### Phase 7 — Docs, Reproducibility Lock & Team Handoff (Day 7)
-- [x] Finalize `docs/ai/eval_results.md`, `docs/ai/models.md`, `docs/ai/adr-003-models.md`, and `docs/ai/hardware_inventory.md` with explicit **Can Do / Cannot Do** matrix and failure taxonomy (`docs/ai/eval_results.md`).
+- [x] Finalize `docs/ai/architecture.md` (with Blueprint §20 viva defense table), `docs/ai/eval_results.md`, `docs/ai/models.md`, `docs/ai/adr-003-models.md`, and `docs/ai/hardware_inventory.md` with explicit **Can Do / Cannot Do** matrix and failure taxonomy.
 - [x] Keep `feat/akash-ai` strictly within Akash's owned paths (`ruff check` + full `backend/tests/ai` verified cleanly).
 - [ ] Run combined `pytest backend/tests/ai backend/tests/contracts`, record demo videos with integrated `D1–D3` UI/adapters, and open PR `feat/akash-ai` -> `main` once teammates merge their branches.
