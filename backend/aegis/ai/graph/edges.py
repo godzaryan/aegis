@@ -23,6 +23,7 @@ ALLOWED_TRANSITIONS: dict[TaskState, set[TaskState]] = {
     TaskState.SCOPED: {TaskState.PLANNED, TaskState.BLOCKED, TaskState.CANCELLED, TaskState.FAILED},
     TaskState.PLANNED: {
         TaskState.POLICY_CHECK,
+        TaskState.BLOCKED,
         TaskState.COMPLETED,
         TaskState.PARTIAL,
         TaskState.FAILED,
@@ -52,6 +53,8 @@ ALLOWED_TRANSITIONS: dict[TaskState, set[TaskState]] = {
     },
     TaskState.OBSERVED: {
         TaskState.VERIFIED,
+        TaskState.POLICY_CHECK,
+        TaskState.BLOCKED,
         TaskState.RETRY_BOUNDED,
         TaskState.REPLAN_BOUNDED,
         TaskState.ROLLBACK_IF_AVAILABLE,
@@ -68,17 +71,20 @@ ALLOWED_TRANSITIONS: dict[TaskState, set[TaskState]] = {
     },
     TaskState.NEXT_STEP: {
         TaskState.POLICY_CHECK,
+        TaskState.BLOCKED,
         TaskState.COMPLETED,
         TaskState.CANCELLED,
         TaskState.FAILED,
     },
     TaskState.RETRY_BOUNDED: {
         TaskState.POLICY_CHECK,
+        TaskState.REPLAN_BOUNDED,
         TaskState.EXECUTING,
         TaskState.FAILED,
         TaskState.CANCELLED,
     },
     TaskState.REPLAN_BOUNDED: {
+        TaskState.SCOPED,
         TaskState.PLANNED,
         TaskState.POLICY_CHECK,
         TaskState.FAILED,

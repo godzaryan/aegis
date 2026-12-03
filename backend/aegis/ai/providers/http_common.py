@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -12,6 +13,8 @@ from aegis.ai.providers.base import (
     ModelCancelledError,
     ModelSchemaError,
     ModelTimeoutError,
+    ProviderConnectionError,
+    ProviderHTTPError,
     parse_structured_output,
     validate_loopback_url,
 )
@@ -48,7 +51,12 @@ async def stream_post_json(
                     if cancel_event is not None and cancel_event.is_set():
                         await resp.aclose()
                         raise ModelCancelledError("Streaming inference aborted by cancel_event.")
-                    delta, chunk_usage, chunk_finish = parse_line(line)
+                    try:
+                        delta, chunk_usage, chunk_finish = parse_line(line)
+                    except json.JSONDecodeError as exc:
+                        raise ProviderHTTPError(
+                            f"Malformed JSON stream chunk from {url}: {exc}"
+                        ) from exc
                     if delta:
                         text_parts.append(delta)
                     if chunk_usage is not None:
@@ -57,8 +65,14 @@ async def stream_post_json(
                         finish_reason = chunk_finish
         except httpx.TimeoutException as exc:
             raise ModelTimeoutError(f"Local inference timed out after {timeout_s}s: {exc}") from exc
+        except httpx.ConnectError as exc:
+            raise ProviderConnectionError(f"Cannot reach local inference endpoint {url}: {exc}") from exc
+        except httpx.HTTPStatusError as exc:
+            raise ProviderHTTPError(
+                f"Local inference HTTP {exc.response.status_code} at {url}: {exc}"
+            ) from exc
         except httpx.HTTPError as exc:
-            raise ModelTimeoutError(f"Local inference endpoint error at {url}: {exc}") from exc
+            raise ProviderConnectionError(f"Local inference transport error at {url}: {exc}") from exc
     finally:
         if own_client:
             await active_client.aclose()

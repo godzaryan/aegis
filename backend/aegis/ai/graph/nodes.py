@@ -19,6 +19,7 @@ def build_plan_messages(
     capabilities: list[dict[str, Any]],
     retrieved_docs: list[dict[str, Any]] | None = None,
     observations: list[dict[str, Any]] | None = None,
+    preferences: list[dict[str, Any]] | None = None,
     prompt_mode: PromptMode = "unified",
     domain_hint: str = "plan",
 ) -> list[dict[str, str]]:
@@ -30,6 +31,7 @@ def build_plan_messages(
         "capabilities": capabilities[:20],
         "retrieved_docs": (retrieved_docs or [])[:4],
         "observations": (observations or [])[-4:],
+        "preferences": (preferences or [])[:5],
     }
     return [
         {"role": "system", "content": spec.system_prompt},
@@ -42,16 +44,18 @@ def build_bind_step_messages(
     step: MacroStep,
     confirmed_scope: ScopeSpec,
     observations: list[dict[str, Any]],
+    capabilities: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, str]]:
     """Construct compact prompt messages for JIT StepBindingOutput."""
     system_prompt = (
         "You are AEGIS Step Binder. Bind concrete tool arguments from latest observations "
-        "inside confirmed_scope. Output strictly valid JSON matching StepBindingOutput. "
-        "If required targets were not observed, set cannot_bind_reason instead of guessing."
+        "inside confirmed_scope using ONLY registered capabilities. Output strictly valid JSON "
+        "matching StepBindingOutput. If required targets were not observed, set cannot_bind_reason."
     )
     user_payload = {
         "step": step.model_dump(mode="json"),
         "confirmed_scope": confirmed_scope.model_dump(mode="json"),
+        "capabilities": (capabilities or [])[:20],
         "recent_observations": observations[-4:],
     }
     return [
@@ -66,6 +70,7 @@ def build_repair_messages(
     confirmed_scope: ScopeSpec,
     failure_observation: dict[str, Any],
     attempt_number: int,
+    capabilities: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, str]]:
     """Construct compact prompt messages for bounded failure diagnosis."""
     system_prompt = (
@@ -77,6 +82,7 @@ def build_repair_messages(
         "attempt_number": attempt_number,
         "step": step.model_dump(mode="json"),
         "confirmed_scope": confirmed_scope.model_dump(mode="json"),
+        "capabilities": (capabilities or [])[:20],
         "failure": failure_observation,
     }
     return [

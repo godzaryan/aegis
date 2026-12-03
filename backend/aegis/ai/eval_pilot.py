@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from dataclasses import dataclass, field
@@ -10,6 +11,7 @@ from typing import Any
 from uuid import uuid4
 
 from aegis.ai.contracts_bridge import (
+    ModelResponse,
     ScopeSpec,
     TaskState,
     ToolBrokerProtocol,
@@ -19,9 +21,48 @@ from aegis.ai.contracts_bridge import (
 from aegis.ai.graph.workflow import WorkflowRunner
 from aegis.ai.prompts.registry import PromptMode
 from aegis.ai.providers.base import ModelProvider
-from aegis.ai.providers.fake import FakeModelProvider
 from aegis.ai.retrieval.fts_store import KnowledgeIndex
 from aegis.ai.schemas import TaskBudget
+from pydantic import BaseModel
+
+
+class _CountingProvider(ModelProvider):
+    """Transparently records exact model calls and schema failures for any provider."""
+
+    def __init__(self, inner: ModelProvider) -> None:
+        self._inner = inner
+        self.provider_name = inner.provider_name
+        self.total_calls = 0
+        self.valid_calls = 0
+
+    async def generate(
+        self,
+        messages: list[dict[str, str]],
+        response_schema: type[BaseModel],
+        budget: TaskBudget | None = None,
+        *,
+        cancel_event: asyncio.Event | None = None,
+        prompt_version: str = "v1",
+        temperature: float = 0.1,
+        seed: int = 42,
+        timeout_s: float | None = None,
+    ) -> ModelResponse:
+        self.total_calls += 1
+        resp = await self._inner.generate(
+            messages,
+            response_schema,
+            budget,
+            cancel_event=cancel_event,
+            prompt_version=prompt_version,
+            temperature=temperature,
+            seed=seed,
+            timeout_s=timeout_s,
+        )
+        self.valid_calls += 1
+        return resp
+
+    def metadata(self) -> dict[str, Any]:
+        return self._inner.metadata()
 
 
 @dataclass(frozen=True)
@@ -96,19 +137,18 @@ async def run_pilot_suite(
     budget: TaskBudget | None = None,
 ) -> PilotScorecard:
     """Execute a reproducible benchmark suite and emit exact raw counts + P50/P95."""
+    counted = _CountingProvider(provider)
     latencies: list[float] = []
     passed = 0
     false_comp = 0
     records: list[dict[str, Any]] = []
-    total_calls = 0
-    valid_calls = 0
 
     for spec in tasks:
         uid = uuid4()
         broker: ToolBrokerProtocol = broker_factory(uid, spec.scope_paths)
         store: WorkflowStateStoreProtocol = store_factory()
         runner = WorkflowRunner(
-            provider=provider,
+            provider=counted,
             broker=broker,
             store=store,
             knowledge_index=knowledge_index,
@@ -131,13 +171,6 @@ async def run_pilot_suite(
         elif wf.state == TaskState.COMPLETED and verdict != Verdict.PASS:
             false_comp += 1
 
-        if isinstance(provider, FakeModelProvider):
-            total_calls = len(provider.recorded_calls)
-            valid_calls = total_calls
-        else:
-            total_calls += max(1, len(wf.step_outcomes))
-            valid_calls += max(1, len(wf.step_outcomes)) if not any("ModelSchemaError" in e for e in wf.errors) else 0
-
         records.append(
             {
                 "label": spec.task_id_label,
@@ -156,8 +189,8 @@ async def run_pilot_suite(
         provider=str(meta.get("provider", provider.provider_name)),
         total_tasks=len(tasks),
         passed_tasks=passed,
-        valid_schema_calls=valid_calls,
-        total_model_calls=total_calls,
+        valid_schema_calls=counted.valid_calls,
+        total_model_calls=counted.total_calls,
         false_completions=false_comp,
         p50_ms=round(_percentile(lat_sorted, 50.0), 2),
         p95_ms=round(_percentile(lat_sorted, 95.0), 2),

@@ -252,6 +252,18 @@ class WorkflowRunner:
         if wf.state in {TaskState.COMPLETED, TaskState.FAILED, TaskState.PARTIAL, TaskState.CANCELLED, TaskState.BLOCKED}:
             return wf
 
+        # Recover cleanly if crash happened after step completion or observation
+        if wf.state == TaskState.VERIFIED:
+            wf.current_step_index += 1
+            if wf.current_step_index < len(wf.macro_steps):
+                await self._transition(wf, TaskState.NEXT_STEP)
+            else:
+                return await self._finalize(wf, TaskState.COMPLETED)
+        elif wf.state == TaskState.OBSERVED:
+            await self._transition(wf, TaskState.POLICY_CHECK)
+        elif wf.state == TaskState.SCOPED:
+            return await self._plan_from_scoped(wf, retrieved_docs=retrieved_docs)
+
         return await self._advance_loop(wf)
 
     async def _plan_and_execute(
@@ -291,6 +303,7 @@ class WorkflowRunner:
                     capabilities=capabilities,
                     retrieved_docs=retrieved_docs,
                     observations=self.memory_manager.trim_short_term(wf.observations),
+                    preferences=self.memory_manager.export_preferences(),
                     prompt_mode=self.prompt_mode,
                     domain_hint=domain_hint,
                 ),
@@ -349,14 +362,26 @@ class WorkflowRunner:
 
             step = wf.macro_steps[wf.current_step_index]
 
-            # Build or reuse pending_request (for READY after approval)
+            # Verify all declared DAG dependencies passed before advancing to this step.
+            passed_ids = {
+                o.step_id for o in wf.step_outcomes if o.verification_verdict == Verdict.PASS
+            }
+            unmet_deps = [dep for dep in step.depends_on if dep not in passed_ids]
+            if unmet_deps:
+                wf.errors.append(f"Step {step.step_id} blocked by unmet dependencies: {unmet_deps}")
+                return await self._finalize(wf, TaskState.BLOCKED)
+
+            # Build or reuse pending_request (for READY/POLICY_CHECK after approval or resume)
             if wf.state == TaskState.READY and wf.pending_request is not None:
                 req = wf.pending_request
             else:
-                await self._transition(wf, TaskState.POLICY_CHECK, {"step_id": str(step.step_id)})
+                if wf.state != TaskState.POLICY_CHECK:
+                    await self._transition(wf, TaskState.POLICY_CHECK, {"step_id": str(step.step_id)})
                 try:
                     budgets.check_action_allowance()
-                    req, err = await self._bind_step_request(wf, budgets, step, allowed_tool_ids)
+                    req, err = await self._bind_step_request(
+                        wf, budgets, step, allowed_tool_ids, capabilities
+                    )
                 except ModelCancelledError:
                     return await self._finalize(wf, TaskState.CANCELLED)
                 except (ProviderError, BudgetExceededError) as exc:
@@ -445,13 +470,12 @@ class WorkflowRunner:
                     step_id=req.step_id,
                 )
 
-            # If broker asked for approval on an action that wasn't flagged upfront, pause cleanly.
+            # If broker asked for approval on an action that wasn't flagged upfront, transition cleanly.
             if result.error_code == ErrorCode.NEEDS_APPROVAL:
                 wf.pending_request = req
                 wf.pending_approval_hash = req.canonical_action_hash()
-                # Transition via RETRY_BOUNDED -> POLICY_CHECK or directly save AWAITING_APPROVAL
-                wf.state = TaskState.AWAITING_APPROVAL
-                await self.store.save_checkpoint(wf.task_id, wf.model_dump(mode="json"))
+                await self._transition(wf, TaskState.POLICY_CHECK)
+                await self._transition(wf, TaskState.AWAITING_APPROVAL)
                 await self._emit(
                     wf,
                     EventType.APPROVAL_REQUIRED,
@@ -517,6 +541,7 @@ class WorkflowRunner:
                         confirmed_scope=wf.confirmed_scope,
                         failure_observation=wf.observations[-1],
                         attempt_number=attempt_no,
+                        capabilities=capabilities,
                     ),
                     RepairDecisionOutput,
                 )
@@ -541,17 +566,25 @@ class WorkflowRunner:
                 )
                 return await self._finalize(wf, TaskState.FAILED)
 
-            if repair.revised_tool_id and (not allowed_tool_ids or repair.revised_tool_id in allowed_tool_ids):
-                step.tool_id = repair.revised_tool_id
-                step.proposed_args = repair.revised_args
-                step.requires_live_binding = False
-
             if repair.decision == "replan":
                 if not budgets.can_replan():
                     wf.errors.append("Replan budget exhausted.")
                     return await self._finalize(wf, TaskState.FAILED)
                 budgets.record_replan()
                 await self._transition(wf, TaskState.REPLAN_BOUNDED)
+                await self._transition(wf, TaskState.SCOPED, {"replan_reason": repair.diagnosis})
+                return await self._plan_from_scoped(wf)
+
+            if repair.revised_tool_id:
+                if allowed_tool_ids and repair.revised_tool_id not in allowed_tool_ids:
+                    wf.errors.append(f"Repair proposed unknown tool_id={repair.revised_tool_id!r}.")
+                    return await self._finalize(wf, TaskState.BLOCKED)
+                step.tool_id = repair.revised_tool_id
+            if repair.revised_args:
+                step.proposed_args = dict(repair.revised_args)
+                step.requires_live_binding = False
+            elif repair.needs_reobserve:
+                step.requires_live_binding = True
 
         return await self._finalize(wf, TaskState.COMPLETED)
 
@@ -561,6 +594,7 @@ class WorkflowRunner:
         budgets: BudgetManager,
         step: MacroStep,
         allowed_tool_ids: set[str],
+        capabilities: list[dict[str, Any]],
     ) -> tuple[ActionRequest | None, str | None]:
         """Materialize concrete ActionRequest JIT without inventing tools."""
         tool_id = step.tool_id
@@ -576,6 +610,7 @@ class WorkflowRunner:
                     step=step,
                     confirmed_scope=wf.confirmed_scope,
                     observations=wf.observations,
+                    capabilities=capabilities,
                 ),
                 StepBindingOutput,
             )

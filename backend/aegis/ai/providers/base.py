@@ -35,6 +35,14 @@ class ModelTimeoutError(ProviderError):
     """Raised when inference exceeds configured timeout."""
 
 
+class ProviderConnectionError(ProviderError):
+    """Raised when local inference server is unreachable on loopback."""
+
+
+class ProviderHTTPError(ProviderError):
+    """Raised when local inference server returns HTTP 4xx/5xx or malformed stream frames."""
+
+
 class ModelCancelledError(ProviderError):
     """Raised when an in-flight inference call is aborted due to task cancellation."""
 
