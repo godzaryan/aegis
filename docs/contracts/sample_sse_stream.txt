@@ -1,0 +1,64 @@
+event: task.state
+data: {"schema_version": "1.0", "event_id": 1, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": null, "type": "task.state", "timestamp": "2026-12-05T19:57:02.340724Z", "payload": {"state": "RECEIVED"}}
+id: 1
+
+event: task.state
+data: {"schema_version": "1.0", "event_id": 2, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": null, "type": "task.state", "timestamp": "2026-12-05T19:57:02.409829Z", "payload": {"state": "CLASSIFIED"}}
+id: 2
+
+event: task.state
+data: {"schema_version": "1.0", "event_id": 3, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": null, "type": "task.state", "timestamp": "2026-12-05T19:57:02.447115Z", "payload": {"state": "SCOPED"}}
+id: 3
+
+event: task.state
+data: {"schema_version": "1.0", "event_id": 4, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": null, "type": "task.state", "timestamp": "2026-12-05T19:57:02.483006Z", "payload": {"state": "PLANNED"}}
+id: 4
+
+event: plan.ready
+data: {"schema_version": "1.0", "event_id": 5, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": null, "type": "plan.ready", "timestamp": "2026-12-05T19:57:02.500751Z", "payload": {"step_count": 1}}
+id: 5
+
+event: task.state
+data: {"schema_version": "1.0", "event_id": 6, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": null, "type": "task.state", "timestamp": "2026-12-05T19:57:02.544189Z", "payload": {"state": "POLICY_CHECK"}}
+id: 6
+
+event: step.started
+data: {"schema_version": "1.0", "event_id": 7, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": "d34ba469-01ca-4a8b-9c9d-e4d3f9038787", "type": "step.started", "timestamp": "2026-12-05T19:57:02.562419Z", "payload": {"tool_id": "file_move_bulk"}}
+id: 7
+
+event: task.state
+data: {"schema_version": "1.0", "event_id": 8, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": null, "type": "task.state", "timestamp": "2026-12-05T19:57:02.626776Z", "payload": {"state": "AWAITING_APPROVAL"}}
+id: 8
+
+event: approval.required
+data: {"schema_version": "1.0", "event_id": 9, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": "d34ba469-01ca-4a8b-9c9d-e4d3f9038787", "type": "approval.required", "timestamp": "2026-12-05T19:57:02.644852Z", "payload": {"id": "2b09cbe8-acc1-4647-9fe6-c24155cd4001", "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": "d34ba469-01ca-4a8b-9c9d-e4d3f9038787", "action_hash": "3d7a15395f1855a67830355a4f0eb63254e7b43c44a48fe188612cc266f8baf2", "nonce": "1c51cCOFsOTzpw4u5UQlP1SM", "scope_json": "{\"paths\":[\"D:\\\\Fixtures\\\\Downloads\"],\"apps\":[],\"domains\":[],\"capabilities\":[]}", "tool_id": "file_move_bulk", "args_json": "{\"path\": \"D:\\\\Fixtures\\\\Downloads\\\\report.pdf\", \"dest_path\": \"D:\\\\Fixtures\\\\Downloads\\\\Archives\\\\report.pdf\"}", "decision": null, "status": "pending", "expires_at": "2026-12-05T20:02:02.588738+00:00", "consumed_at": null, "created_at": "2026-12-05T19:57:02.588738+00:00"}}
+id: 9
+
+event: task.state
+data: {"schema_version": "1.0", "event_id": 10, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": null, "type": "task.state", "timestamp": "2026-12-05T19:57:02.706522Z", "payload": {"state": "READY"}}
+id: 10
+
+event: task.state
+data: {"schema_version": "1.0", "event_id": 11, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": null, "type": "task.state", "timestamp": "2026-12-05T19:57:02.746481Z", "payload": {"state": "POLICY_CHECK"}}
+id: 11
+
+event: step.started
+data: {"schema_version": "1.0", "event_id": 12, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": "d34ba469-01ca-4a8b-9c9d-e4d3f9038787", "type": "step.started", "timestamp": "2026-12-05T19:57:02.764553Z", "payload": {"tool_id": "file_move_bulk"}}
+id: 12
+
+event: step.result
+data: {"schema_version": "1.0", "event_id": 13, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": "d34ba469-01ca-4a8b-9c9d-e4d3f9038787", "type": "step.result", "timestamp": "2026-12-05T19:57:02.886435Z", "payload": {"status": "ok", "observation": {"moved_to": "D:\\Fixtures\\Downloads\\Archives\\report.pdf"}, "stdout_ref": null, "stderr_ref": null, "screenshot_ref": null, "before_ref": null, "after_ref": "0daa87395ec16ccd382b1259b5c3755c560f03d76228b4f892fe9793649cdad1", "test_report_ref": null, "side_effects": [{"kind": "file_move_bulk", "target": "D:\\Fixtures\\Downloads\\Archives\\report.pdf", "detail": "", "reversible": true}], "reversible": true, "error_code": null, "message": null}}
+id: 13
+
+event: verification.result
+data: {"schema_version": "1.0", "event_id": 14, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": "d34ba469-01ca-4a8b-9c9d-e4d3f9038787", "type": "verification.result", "timestamp": "2026-12-05T19:57:02.904863Z", "payload": {"verdict": "pass", "predicate_results": [], "evidence_refs": ["0daa87395ec16ccd382b1259b5c3755c560f03d76228b4f892fe9793649cdad1"], "reason": "Verified destination artifact in virtual FS."}}
+id: 14
+
+event: task.state
+data: {"schema_version": "1.0", "event_id": 15, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": null, "type": "task.state", "timestamp": "2026-12-05T19:57:02.940467Z", "payload": {"state": "VERIFIED"}}
+id: 15
+
+event: task.state
+data: {"schema_version": "1.0", "event_id": 16, "task_id": "c31a4776-b128-42fd-b516-6cda9858cf39", "step_id": null, "type": "task.state", "timestamp": "2026-12-05T19:57:02.977253Z", "payload": {"state": "COMPLETED"}}
+id: 16
+

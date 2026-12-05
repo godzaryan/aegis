@@ -1,0 +1,27 @@
+{
+  "post_task_read": {
+    "user_intent": "List files inside D:\\Fixtures\\Downloads",
+    "scope": {
+      "paths": ["D:\\Fixtures\\Downloads"],
+      "apps": [],
+      "domains": [],
+      "capabilities": []
+    }
+  },
+  "post_task_r2_approval": {
+    "user_intent": "Bulk move report.pdf into Archives",
+    "scope": {
+      "paths": ["D:\\Fixtures\\Downloads"],
+      "apps": [],
+      "domains": [],
+      "capabilities": []
+    }
+  },
+  "post_approve_template": {
+    "approval_id": "00000000-0000-0000-0000-000000000001",
+    "action_hash": "<canonical_sha256_from_pending_approval>",
+    "decision": "approve_once",
+    "modified_scope": null,
+    "nonce": "<single_use_nonce>"
+  }
+}

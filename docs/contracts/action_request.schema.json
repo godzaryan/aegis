@@ -1,0 +1,161 @@
+{
+  "$defs": {
+    "RiskLevel": {
+      "description": "High-level risk label passed on ActionRequest; broker overrides via authoritative table.",
+      "enum": [
+        "read",
+        "write",
+        "privileged",
+        "forbidden"
+      ],
+      "title": "RiskLevel",
+      "type": "string"
+    },
+    "ScopeSpec": {
+      "additionalProperties": false,
+      "description": "Server-owned boundary of permitted filesystem roots, apps, domains, and capabilities.",
+      "properties": {
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "array"
+        },
+        "apps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Apps",
+          "type": "array"
+        },
+        "domains": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Domains",
+          "type": "array"
+        },
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Capabilities",
+          "type": "array"
+        }
+      },
+      "title": "ScopeSpec",
+      "type": "object"
+    },
+    "StatePredicate": {
+      "additionalProperties": false,
+      "description": "Typed assertion evaluated before (`preconditions`) or after (`expected_postconditions`) acting.",
+      "properties": {
+        "kind": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "expected": {
+          "default": null,
+          "title": "Expected"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 256,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "StatePredicate",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Typed tool request submitted to the deterministic PolicyBroker.",
+  "properties": {
+    "task_id": {
+      "format": "uuid",
+      "title": "Task Id",
+      "type": "string"
+    },
+    "step_id": {
+      "format": "uuid",
+      "title": "Step Id",
+      "type": "string"
+    },
+    "tool_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Tool Id",
+      "type": "string"
+    },
+    "args": {
+      "additionalProperties": true,
+      "title": "Args",
+      "type": "object"
+    },
+    "scope": {
+      "$ref": "#/$defs/ScopeSpec"
+    },
+    "risk": {
+      "$ref": "#/$defs/RiskLevel",
+      "default": "read"
+    },
+    "preconditions": {
+      "items": {
+        "$ref": "#/$defs/StatePredicate"
+      },
+      "title": "Preconditions",
+      "type": "array"
+    },
+    "expected_postconditions": {
+      "items": {
+        "$ref": "#/$defs/StatePredicate"
+      },
+      "title": "Expected Postconditions",
+      "type": "array"
+    },
+    "timeout_s": {
+      "default": 30,
+      "maximum": 600,
+      "minimum": 1,
+      "title": "Timeout S",
+      "type": "integer"
+    },
+    "idempotency_key": {
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "dry_run": {
+      "default": false,
+      "title": "Dry Run",
+      "type": "boolean"
+    },
+    "requires_approval": {
+      "default": false,
+      "title": "Requires Approval",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "task_id",
+    "tool_id",
+    "idempotency_key"
+  ],
+  "title": "ActionRequest",
+  "type": "object"
+}

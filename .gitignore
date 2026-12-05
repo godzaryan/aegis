@@ -1,0 +1,27 @@
+# Local runtime data, virtual environments, secrets, and caches (never commit)
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local SQLite, logs, artifacts, model weights, and env files
+*.db
+*.db-wal
+*.db-shm
+*.jsonl
+*.gguf
+*.log
+.env
+.env.local
+local_data/
+local_models/
+artifacts/
+node_modules/
+frontend/dist/

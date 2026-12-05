@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Project AEGIS - Local Offline API Reference</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --fg: #e2e8f0; --muted: #94a3b8; --acc: #38bdf8; --bd: #334155; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--fg); padding: 24px; line-height: 1.5; }
+    header { max-width: 980px; margin: 0 auto 24px auto; border-bottom: 1px solid var(--bd); padding-bottom: 16px; }
+    h1 { margin: 0 0 6px 0; font-size: 1.5rem; color: var(--acc); }
+    main { max-width: 980px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--bd); border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
+    .method { display: inline-block; font-weight: 700; font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; background: #0ea5e9; color: #082f49; margin-right: 8px; text-transform: uppercase; }
+    .path { font-family: Consolas, monospace; font-size: 0.95rem; font-weight: 600; }
+    .summary { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    pre { background: #020617; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 0.82rem; border: 1px solid var(--bd); }
+    .note { font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Project AEGIS - Offline Local API Docs</h1>
+    <div class="note">Self-contained local OpenAPI explorer (no external CDN requests). Loopback `127.0.0.1` only; pass session token via <code>X-AEGIS-Token</code> header.</div>
+  </header>
+  <main>
+    <div id="status" class="card">Loading local <code>/openapi.json</code>...</div>
+    <div id="routes"></div>
+  </main>
+  <script>
+    (async function () {
+      const statusEl = document.getElementById("status");
+      const routesEl = document.getElementById("routes");
+      try {
+        const res = await fetch("/openapi.json", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const spec = await res.json();
+        statusEl.innerHTML = "<strong>" + (spec.info?.title || "AEGIS") + "</strong> v" + (spec.info?.version || "0.1.0") + " - OpenAPI " + (spec.openapi || "3.1");
+        const paths = spec.paths || {};
+        for (const [path, ops] of Object.entries(paths)) {
+          for (const [method, meta] of Object.entries(ops)) {
+            const card = document.createElement("div");
+            card.className = "card";
+            card.innerHTML =
+              '<div><span class="method">' + method + '</span><span class="path">' + path + '</span></div>' +
+              '<div class="summary">' + (meta.summary || meta.description || "") + '</div>';
+            routesEl.appendChild(card);
+          }
+        }
+      } catch (err) {
+        statusEl.textContent = "Failed to load local /openapi.json: " + err;
+      }
+    })();
+  </script>
+</body>
+</html>

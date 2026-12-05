@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "PredicateResult": {
+      "additionalProperties": false,
+      "description": "Independent verification outcome for one `StatePredicate`.",
+      "properties": {
+        "predicate": {
+          "$ref": "#/$defs/StatePredicate"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
+        "actual": {
+          "default": null,
+          "title": "Actual"
+        },
+        "detail": {
+          "default": "",
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "predicate",
+        "verdict"
+      ],
+      "title": "PredicateResult",
+      "type": "object"
+    },
+    "StatePredicate": {
+      "additionalProperties": false,
+      "description": "Typed assertion evaluated before (`preconditions`) or after (`expected_postconditions`) acting.",
+      "properties": {
+        "kind": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "expected": {
+          "default": null,
+          "title": "Expected"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 256,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "StatePredicate",
+      "type": "object"
+    },
+    "Verdict": {
+      "description": "Authoritative independent verification verdict.",
+      "enum": [
+        "pass",
+        "fail",
+        "cannot_verify"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Read-only verification summary produced independently of executor completion flags.",
+  "properties": {
+    "verdict": {
+      "$ref": "#/$defs/Verdict"
+    },
+    "predicate_results": {
+      "items": {
+        "$ref": "#/$defs/PredicateResult"
+      },
+      "title": "Predicate Results",
+      "type": "array"
+    },
+    "evidence_refs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+    }
+  },
+  "required": [
+    "verdict"
+  ],
+  "title": "VerificationResult",
+  "type": "object"
+}

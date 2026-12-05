@@ -1,0 +1,192 @@
+{
+  "$defs": {
+    "ActionStatus": {
+      "description": "Typed status returned by a broker or domain adapter.",
+      "enum": [
+        "ok",
+        "partial",
+        "failed",
+        "blocked",
+        "cancelled"
+      ],
+      "title": "ActionStatus",
+      "type": "string"
+    },
+    "ChangeRecord": {
+      "additionalProperties": false,
+      "description": "Structured side-effect entry recorded by an adapter.",
+      "properties": {
+        "kind": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "detail": {
+          "default": "",
+          "title": "Detail",
+          "type": "string"
+        },
+        "reversible": {
+          "default": false,
+          "title": "Reversible",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "ChangeRecord",
+      "type": "object"
+    },
+    "ErrorCode": {
+      "description": "Stable error codes emitted across actions, policy gates, SSE events, and API responses.",
+      "enum": [
+        "invalid_request",
+        "unsupported",
+        "denied",
+        "needs_approval",
+        "timeout",
+        "cancelled",
+        "precondition_failed",
+        "verification_failed",
+        "cannot_verify",
+        "model_error",
+        "internal_error"
+      ],
+      "title": "ErrorCode",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Typed outcome returned by an adapter/broker; artifact refs hold SHA-256 IDs only.",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ActionStatus"
+    },
+    "observation": {
+      "additionalProperties": true,
+      "title": "Observation",
+      "type": "object"
+    },
+    "stdout_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stdout Ref"
+    },
+    "stderr_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stderr Ref"
+    },
+    "screenshot_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Screenshot Ref"
+    },
+    "before_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Before Ref"
+    },
+    "after_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "After Ref"
+    },
+    "test_report_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Test Report Ref"
+    },
+    "side_effects": {
+      "items": {
+        "$ref": "#/$defs/ChangeRecord"
+      },
+      "title": "Side Effects",
+      "type": "array"
+    },
+    "reversible": {
+      "default": false,
+      "title": "Reversible",
+      "type": "boolean"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "message": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Message"
+    }
+  },
+  "required": [
+    "status"
+  ],
+  "title": "ActionResult",
+  "type": "object"
+}

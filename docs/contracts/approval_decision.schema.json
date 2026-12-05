@@ -1,0 +1,92 @@
+{
+  "$defs": {
+    "ScopeSpec": {
+      "additionalProperties": false,
+      "description": "Server-owned boundary of permitted filesystem roots, apps, domains, and capabilities.",
+      "properties": {
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "array"
+        },
+        "apps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Apps",
+          "type": "array"
+        },
+        "domains": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Domains",
+          "type": "array"
+        },
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Capabilities",
+          "type": "array"
+        }
+      },
+      "title": "ScopeSpec",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Single-use human decision binding exact action_hash, scope, nonce, and expiry.",
+  "properties": {
+    "approval_id": {
+      "format": "uuid",
+      "title": "Approval Id",
+      "type": "string"
+    },
+    "action_hash": {
+      "title": "Action Hash",
+      "type": "string"
+    },
+    "decision": {
+      "enum": [
+        "approve_once",
+        "reject",
+        "modify_scope"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "modified_scope": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScopeSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "nonce": {
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Nonce",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "action_hash",
+    "decision",
+    "nonce",
+    "expires_at"
+  ],
+  "title": "ApprovalDecision",
+  "type": "object"
+}

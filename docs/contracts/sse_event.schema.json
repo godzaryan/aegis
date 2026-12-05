@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "EventType": {
+      "description": "Typed lifecycle event types pushed over `GET /tasks/{id}/events`.",
+      "enum": [
+        "task.state",
+        "plan.ready",
+        "approval.required",
+        "step.started",
+        "step.result",
+        "verification.result",
+        "artifact.created",
+        "task.error"
+      ],
+      "title": "EventType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Immutable, monotonically ordered task event persisted in SQLite and streamed via SSE.",
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "event_id": {
+      "minimum": 1,
+      "title": "Event Id",
+      "type": "integer"
+    },
+    "task_id": {
+      "format": "uuid",
+      "title": "Task Id",
+      "type": "string"
+    },
+    "step_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Step Id"
+    },
+    "type": {
+      "$ref": "#/$defs/EventType"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "payload": {
+      "additionalProperties": true,
+      "title": "Payload",
+      "type": "object"
+    }
+  },
+  "required": [
+    "event_id",
+    "task_id",
+    "type"
+  ],
+  "title": "SSEEvent",
+  "type": "object"
+}
