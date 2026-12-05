@@ -50,17 +50,20 @@ def create_app(
         runner_factory=runner_factory,
         register_tools_fn=register_tools_fn,
         step_delay_s=step_delay_s,
+        lazy_runner=True,
     )
 
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
         await container.store.initialize()
         await container.store.reconcile_inflight_tasks()
+        container.ensure_runner()
         await container.registry.sync_to_catalog(container.store.catalog)
         try:
             yield
         finally:
             await container.queue.drain()
+            await container.close_runner()
             await container.db.close()
 
     fastapi_app = FastAPI(

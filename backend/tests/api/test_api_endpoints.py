@@ -331,3 +331,41 @@ async def test_cancel_while_running_and_live_uvicorn_loopback_probe(tmp_path: Pa
         except subprocess.TimeoutExpired:
             proc.kill()
         time.sleep(0.05)
+
+
+@pytest.mark.asyncio
+async def test_custom_runner_factory_runs_inside_lifespan_and_closes_on_exit(tmp_path: Path) -> None:
+    import threading
+
+    events: list[str] = []
+    threads: list[int] = []
+
+    class _DummyRunner:
+        def close(self) -> None:
+            events.append("closed")
+
+        async def run(self, task_id: Any, user_intent: str, scope: Any) -> Any:
+            return None
+
+        async def resume(self, task_id: Any, *, approval: Any = None) -> Any:
+            return None
+
+        async def cancel(self, task_id: Any) -> None:
+            return None
+
+    def _factory(store: Any, registry: Any, broker: Any) -> Any:
+        events.append("created")
+        threads.append(threading.get_ident())
+        return _DummyRunner()
+
+    token = "tok-lifespan-runner-123"
+    app = create_app(data_dir=tmp_path / "lifespan_runner", session_token=token, runner_factory=_factory)
+    assert events == []
+
+    async with _client_for(app) as client:
+        assert events == ["created"]
+        h = await client.get("/health")
+        assert h.status_code == 200
+
+    assert events == ["created", "closed"]
+    assert len(threads) == 1

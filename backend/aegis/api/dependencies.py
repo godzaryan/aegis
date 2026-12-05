@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -43,10 +44,36 @@ class AegisContainer:
     broker: PolicyBroker
     queue: TaskWorkerQueue
     auth: LocalAuthGuard
-    runner: WorkflowRunnerProtocol
+    _runner_factory: Callable[[SQLiteWorkflowStateStore, ToolRegistry, PolicyBroker], WorkflowRunnerProtocol]
+    _runner: WorkflowRunnerProtocol | None = None
     step_delay_s: float = 0.0
     diff_provider: Callable[[dict[str, Any]], dict[str, Any]] | None = None
     _mock_mode: bool = True
+
+    @property
+    def runner(self) -> WorkflowRunnerProtocol:
+        return self.ensure_runner()
+
+    def ensure_runner(self) -> WorkflowRunnerProtocol:
+        if self._runner is None:
+            runner = self._runner_factory(self.store, self.registry, self.broker)
+            if self._mock_mode and hasattr(runner, "step_delay_s"):
+                runner.step_delay_s = self.step_delay_s  # type: ignore[attr-defined]
+            self._runner = runner
+        return self._runner
+
+    async def close_runner(self) -> None:
+        runner = self._runner
+        if runner is None:
+            return
+        self._runner = None
+        for attr in ("aclose", "close"):
+            fn = getattr(runner, attr, None)
+            if callable(fn):
+                res = fn()
+                if inspect.isawaitable(res):
+                    await res
+                break
 
     @classmethod
     def create(
@@ -62,6 +89,7 @@ class AegisContainer:
         register_tools_fn: Callable[[ToolRegistry], Any] | None = None,
         max_pending_jobs: int = 32,
         step_delay_s: float = 0.0,
+        lazy_runner: bool = False,
     ) -> AegisContainer:
         root = Path(data_dir).resolve()
         root.mkdir(parents=True, exist_ok=True)
@@ -81,16 +109,10 @@ class AegisContainer:
         auth = LocalAuthGuard(token, allowed_origins=origins)
         queue = TaskWorkerQueue(max_pending=max_pending_jobs)
 
-        if runner_factory is not None:
-            runner = runner_factory(store, registry, broker)
-            mock_mode = False
-        else:
-            runner = _default_mock_factory(store, registry, broker)
-            if hasattr(runner, "step_delay_s"):
-                runner.step_delay_s = step_delay_s  # type: ignore[attr-defined]
-            mock_mode = True
+        mock_mode = runner_factory is None
+        eff_factory = runner_factory or _default_mock_factory
 
-        return cls(
+        container = cls(
             data_dir=root,
             db=db,
             store=store,
@@ -98,10 +120,14 @@ class AegisContainer:
             broker=broker,
             queue=queue,
             auth=auth,
-            runner=runner,
+            _runner_factory=eff_factory,
+            _runner=None,
             step_delay_s=step_delay_s,
             _mock_mode=mock_mode,
         )
+        if not lazy_runner:
+            container.ensure_runner()
+        return container
 
 
 def get_container(request: Request) -> AegisContainer:
