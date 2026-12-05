@@ -95,6 +95,25 @@ class AegisAIService:
             max_prompt_chars=max_prompt_chars,
         )
 
+    async def run(
+        self,
+        task_id: UUID,
+        user_intent: str,
+        confirmed_scope: ScopeSpec,
+        *,
+        budget: TaskBudget | None = None,
+    ) -> WorkflowState:
+        """WorkflowRunnerProtocol entrypoint for Tanisha's `POST /tasks` background job."""
+        return await self.runner.run(task_id, user_intent, confirmed_scope, budget=budget)
+
+    async def resume(self, task_id: UUID, *, approval: ApprovalDecision | None = None) -> WorkflowState:
+        """WorkflowRunnerProtocol entrypoint for crash resume or `/tasks/{id}/approve`."""
+        return await self.runner.resume(task_id, approval=approval)
+
+    async def cancel(self, task_id: UUID) -> WorkflowState | None:
+        """WorkflowRunnerProtocol entrypoint for Tanisha's `POST /tasks/{id}/cancel`."""
+        return await self.runner.cancel(task_id)
+
     async def run_task(
         self,
         *,

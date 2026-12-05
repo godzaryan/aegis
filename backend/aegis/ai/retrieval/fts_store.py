@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -34,12 +35,15 @@ class KnowledgeIndex:
     """Single-file SQLite FTS5 + metadata retrieval engine (zero FAISS/torch overhead)."""
 
     def __init__(self, db_path: str | Path = ":memory:") -> None:
-        self._conn = sqlite3.connect(str(db_path))
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(str(db_path), check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        self._closed = False
         self._init_schema()
 
     def _init_schema(self) -> None:
-        self._conn.executescript(
+        with self._lock:
+            self._conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS knowledge_docs (
                 rowid INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,52 +71,53 @@ class KnowledgeIndex:
                 content_rowid='rowid'
             );
             """
-        )
-        self._conn.commit()
+            )
+            self._conn.commit()
 
     def upsert_cards(self, cards: list[KnowledgeCard]) -> int:
         """Insert or replace verified knowledge cards and rebuild FTS entries atomically."""
-        for card in cards:
-            self._conn.execute(
-                """
-                INSERT INTO knowledge_docs (
-                    doc_id, title, domain, capability_id, app, os_build,
-                    windows_edition, version, source_url, license,
-                    last_verified_date, trust_tier, excerpt
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(doc_id) DO UPDATE SET
-                    title=excluded.title,
-                    domain=excluded.domain,
-                    capability_id=excluded.capability_id,
-                    app=excluded.app,
-                    os_build=excluded.os_build,
-                    windows_edition=excluded.windows_edition,
-                    version=excluded.version,
-                    source_url=excluded.source_url,
-                    license=excluded.license,
-                    last_verified_date=excluded.last_verified_date,
-                    trust_tier=excluded.trust_tier,
-                    excerpt=excluded.excerpt
-                """,
-                (
-                    card.doc_id,
-                    card.title,
-                    card.domain,
-                    card.capability_id,
-                    card.app,
-                    card.os_build,
-                    card.windows_edition,
-                    card.version,
-                    card.source_url,
-                    card.license,
-                    card.last_verified_date,
-                    card.trust_tier,
-                    card.excerpt,
-                ),
-            )
-        self._conn.execute("INSERT INTO knowledge_fts(knowledge_fts) VALUES('rebuild')")
-        self._conn.commit()
-        return len(cards)
+        with self._lock:
+            for card in cards:
+                self._conn.execute(
+                    """
+                    INSERT INTO knowledge_docs (
+                        doc_id, title, domain, capability_id, app, os_build,
+                        windows_edition, version, source_url, license,
+                        last_verified_date, trust_tier, excerpt
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(doc_id) DO UPDATE SET
+                        title=excluded.title,
+                        domain=excluded.domain,
+                        capability_id=excluded.capability_id,
+                        app=excluded.app,
+                        os_build=excluded.os_build,
+                        windows_edition=excluded.windows_edition,
+                        version=excluded.version,
+                        source_url=excluded.source_url,
+                        license=excluded.license,
+                        last_verified_date=excluded.last_verified_date,
+                        trust_tier=excluded.trust_tier,
+                        excerpt=excluded.excerpt
+                    """,
+                    (
+                        card.doc_id,
+                        card.title,
+                        card.domain,
+                        card.capability_id,
+                        card.app,
+                        card.os_build,
+                        card.windows_edition,
+                        card.version,
+                        card.source_url,
+                        card.license,
+                        card.last_verified_date,
+                        card.trust_tier,
+                        card.excerpt,
+                    ),
+                )
+            self._conn.execute("INSERT INTO knowledge_fts(knowledge_fts) VALUES('rebuild')")
+            self._conn.commit()
+            return len(cards)
 
     def load_seed_file(self, json_path: Path | str) -> int:
         """Validate and index a JSON list of KnowledgeCard entries."""
@@ -157,8 +162,12 @@ class KnowledgeIndex:
             ORDER BY rank
             LIMIT ?
         """
-        rows = self._conn.execute(sql, params).fetchall()
-        return [dict(r) for r in rows]
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+            return [dict(r) for r in rows]
 
     def close(self) -> None:
-        self._conn.close()
+        with self._lock:
+            if not self._closed:
+                self._conn.close()
+                self._closed = True

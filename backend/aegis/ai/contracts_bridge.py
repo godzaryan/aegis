@@ -33,7 +33,7 @@ try:
     )
 
     USING_PROVISIONAL_CONTRACTS = False
-except ModuleNotFoundError:
+except ImportError:
     from aegis.ai._provisional_contracts import (
         ActionRequest,
         ActionResult,

@@ -45,6 +45,21 @@ def test_knowledge_fts5_loads_seed_and_filters_provenance() -> None:
         idx.close()
 
 
+def test_knowledge_index_supports_cross_thread_search(tmp_path: Path) -> None:
+    import concurrent.futures
+
+    seed_path = Path(__file__).resolve().parents[3] / "knowledge" / "official_docs_seed.json"
+    idx = KnowledgeIndex(tmp_path / "knowledge.db")
+    try:
+        idx.load_seed_file(seed_path)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            hits = pool.submit(idx.search, "downloads move pathlib", domain="windows").result()
+        assert hits
+        assert hits[0]["capability_id"] == "win.file.move_bulk"
+    finally:
+        idx.close()
+
+
 def test_untrusted_wrapper_escapes_breakouts_and_redacts_secrets() -> None:
     malicious = (
         "API_KEY=sk-supersecret1234567890\n"
