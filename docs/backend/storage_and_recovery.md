@@ -11,6 +11,42 @@ Every file-backed connection enforces:
 - All queries use parameterized placeholders (`?`) and UTC ISO-8601 timestamps; raw SQL is never exposed to LLMs or external adapters.
 
 ## 2. Schema Entities (`migrations/001_initial_schema.sql`)
+
+```mermaid
+erDiagram
+    workspace ||--o{ task : "scopes"
+    task ||--o{ step : "contains"
+    task ||--o{ approval : "requires"
+    task ||--o{ execution : "logs"
+    task ||--o{ event : "emits"
+    task ||--o| job : "queues"
+    task ||--o| checkpoint : "persists"
+    artifact {
+        text sha256 PK
+        text kind
+        integer consent_required
+    }
+    capability {
+        text id PK
+        text tool_id UK
+        text risk
+    }
+    repo_index {
+        text repo_id PK
+        text commit_hash PK
+    }
+    benchmark_run {
+        text id PK
+        text task_set
+    }
+    preference {
+        text key PK
+    }
+    settings {
+        integer id PK
+    }
+```
+
 Tracked via `schema_migrations(version, name, applied_at)`:
 1. `workspace` (`id`, `root_path`, `label`, `created_at`)
 2. `task` (`id`, `user_intent`, `state`, `created_at`, `updated_at`, `scope_json`, `workspace_id`, `retention_policy`, `idempotency_key`, `cancelled`, `error_message`, `final_report_json`)

@@ -17,7 +17,7 @@
 ## Quickstart (From Repository Root on Windows)
 ```powershell
 py -3.12 -m venv .venv   # or verified Python 3.11+ on D:
-.\.venv\Scripts\python.exe -m pip install -e "backend[dev]" --no-build-isolation
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.lock -e backend --no-deps --no-build-isolation
 .\.venv\Scripts\python.exe -m pytest backend/tests/contracts backend/tests/storage backend/tests/policy backend/tests/api -v
 .\.venv\Scripts\python.exe -m uvicorn aegis.api.app:app --host 127.0.0.1 --port 8000
 ```
@@ -32,5 +32,6 @@ Restore backed-up SQLite/artifact snapshots cleanly **without deleting existing 
 - [docs/backend/architecture.md](docs/backend/architecture.md)
 - [docs/backend/storage_and_recovery.md](docs/backend/storage_and_recovery.md)
 - [docs/backend/security_and_api.md](docs/backend/security_and_api.md)
+- [docs/backend/licenses_and_sources.md](docs/backend/licenses_and_sources.md)
 - [docs/backend/research_and_plan.md](docs/backend/research_and_plan.md)
 - [docs/adr/README.md](docs/adr/README.md) & [docs/contracts/README.md](docs/contracts/README.md)

@@ -45,6 +45,7 @@
 - [x] Verify full API test suite (`test_api_endpoints.py`: SSE monotonic `Last-Event-ID` reconnect replay, duplicate idempotency, malformed JSON, unauthorized/origin blocks, live `uvicorn 127.0.0.1` TCP probe) and zero-egress audit (`scripts/check_local_only.py`).
 
 ### Step 5 - ADRs, CI, Documentation & Team Integration Gates
-- [x] Author `docs/adr/README.md`, `docs/adr/adr-004-security-policy.md`, `docs/adr/adr-006-sqlite-artifacts.md`, `docs/backend/{architecture,storage_and_recovery,security_and_api,research_and_plan}.md`, `.github/workflows/ci.yml`, and PR template.
+- [x] Author `docs/adr/README.md`, `docs/adr/adr-004-security-policy.md`, `docs/adr/adr-006-sqlite-artifacts.md`, `docs/backend/{architecture,storage_and_recovery,security_and_api,licenses_and_sources,research_and_plan}.md`, `backend/requirements.lock`, `.github/workflows/ci.yml`, and PR template.
+- [x] Verify exact package versions, OSI licenses, `METADATA` digests, and Blueprint primary sources (`S19`, `S20`, `S34`, `S38`) in `docs/backend/licenses_and_sources.md` + Mermaid ER diagram in `docs/backend/storage_and_recovery.md`.
 - [x] Run cross-branch isolated merge test uniting `feat/tanisha-backend` + `origin/feat/akash-ai` (`USING_PROVISIONAL_CONTRACTS == False` with Akash's `WorkflowRunner` + `AegisAIService` wired to Tanisha's `PolicyBroker` + `SQLiteWorkflowStateStore`).
-- [ ] Merge `feat/tanisha-backend` + `feat/akash-ai` into `main` on GitHub once Akash/team reviews, and wire Subhrodeep (`windows`/`desktop`/`browser`), Sanatan (`coding`/100-probe eval harness), and Bithika (`frontend`/`desktop`/held-out custody) via PRs.
+- [ ] Merge `feat/tanisha-backend` + `feat/akash-ai` into `main` on GitHub once team reviews, and wire Subhrodeep (`windows`/`desktop`/`browser`), Sanatan (`coding`/100-probe eval harness), and Bithika (`frontend`/`desktop`/held-out custody) via PRs.
